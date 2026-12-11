@@ -325,7 +325,7 @@ public class TileEntityCentrifuge extends TileEntityInventoriedReactorBase imple
 
 	@Override
 	public boolean canItemExitToSide(ForgeDirection dir) {
-		return dir.offsetY != 0;
+		return true;
 	}
 
 	@Override

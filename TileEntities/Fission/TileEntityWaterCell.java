@@ -72,7 +72,7 @@ public class TileEntityWaterCell extends TileEntityReactorBase implements Reacto
 			if (te instanceof IFluidHandler) {
 				IFluidHandler ic = (IFluidHandler)te;
 				FluidStack liq = ic.drain(ForgeDirection.DOWN, FluidContainerRegistry.BUCKET_VOLUME, false);
-				if (liq != null && liq.amount >= FluidContainerRegistry.BUCKET_VOLUME) {
+				if (liq != null && liq.amount >= FluidContainerRegistry.BUCKET_VOLUME && this.canIntakeFluid(liq.getFluid())) {
 					ic.drain(ForgeDirection.DOWN, FluidContainerRegistry.BUCKET_VOLUME, true);
 					if (liq.getFluid().equals(FluidRegistry.WATER)) {
 						this.setLiquidState(LiquidStates.WATER);
