@@ -299,19 +299,17 @@ public class TileEntityHiPTurbine extends TileEntityTurbineCore implements Multi
 	}
 
 	@Override
-	protected boolean intakeSteam(World world, int x, int y, int z, int meta) {
+	protected void intakeSteam(World world, int x, int y, int z, int meta) {
 		ForgeDirection dir = this.getSteamMovement().getOpposite();
 		int dx = x+dir.offsetX;
 		int dy = y+dir.offsetY;
 		int dz = z+dir.offsetZ;
 
-		boolean flag = false;
-
 		if (DragonAPICore.debugtest) {
 			steam = 5000;
 			fluid = WorkingFluid.WATER;
 			dripBuffer = 5000;
-			return true;
+			lastSteamTick = world.getTotalWorldTime();
 		}
 
 		ReactorTiles r = ReactorTiles.getTE(world, dx, dy, dz);
@@ -332,7 +330,8 @@ public class TileEntityHiPTurbine extends TileEntityTurbineCore implements Multi
 						dripBuffer += rm2*1000;
 						//ReikaJavaLibrary.pConsole("Took in "+rm2+" of "+s+" available", Side.SERVER);
 					}
-					flag = s > rm+32 && steam >= this.getMaxSteam()/15;
+					if (s > rm+32 && steam >= this.getMaxSteam()/15)
+						lastSteamTick = world.getTotalWorldTime();
 					//ReikaJavaLibrary.pConsole("Has "+steam+"/"+this.getMaxSteam()+", s/rm = "+s+"/"+rm, Side.SERVER);
 				}
 			}
@@ -342,11 +341,8 @@ public class TileEntityHiPTurbine extends TileEntityTurbineCore implements Multi
 			fluid = te.fluid;
 		}
 
-		if (steam == 0) {
+		if (steam == 0)
 			fluid = WorkingFluid.EMPTY;
-		}
-
-		return flag;
 	}
 
 	private int getEffectiveUsable(int s, Proportionality<ReactorType> source) {

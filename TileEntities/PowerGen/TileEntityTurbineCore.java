@@ -100,6 +100,8 @@ MultiBlockTile, BreakAction, ToggleTile, PowerSourceTracker {
 	protected boolean hasMultiBlock = !this.needsMultiblock();
 	private boolean readyForMultiBlock = false;
 
+	protected long lastSteamTick = -1;
+
 	public final void markForMulti() {
 		readyForMultiBlock = true;
 	}
@@ -433,11 +435,9 @@ MultiBlockTile, BreakAction, ToggleTile, PowerSourceTracker {
 		return box;
 	}
 
-	/** Return true if turbine is to accelerate */
-	protected boolean intakeSteam(World world, int x, int y, int z, int meta) {
+	protected void intakeSteam(World world, int x, int y, int z, int meta) {
 		Block id = world.getBlock(x, y-1, z);
 		int meta2 = world.getBlockMetadata(x, y-1, z);
-		boolean canAccel = false;
 		if (id == ReactorBlocks.STEAM.getBlockInstance() && stage == 0) {
 			if ((meta2&2) != 0 && (meta2&8) == 0) {
 				int newmeta = 1+(meta2&4);
@@ -449,33 +449,9 @@ MultiBlockTile, BreakAction, ToggleTile, PowerSourceTracker {
 					steam++;
 					ammonia = false;
 				}
-				canAccel = true;
+				lastSteamTick = world.getTotalWorldTime();
 			}
 		}
-		if (canAccel && world.isRemote && world.getClosestPlayer(x+0.5, y+0.5, z+0.5, 64) != null) {
-			ForgeDirection dir = this.getSteamMovement();
-			for (int i = 0; i < this.getNumberStagesTotal(); i++) {
-				TileEntity te = world.getTileEntity(x+dir.offsetX, y, z+dir.offsetZ);
-				if (!(te instanceof TileEntityTurbineCore))
-					break;
-				double r = ((TileEntityTurbineCore)te).getRadius()*2.4-2;
-				for (int n = 0; n < 2; n++) {
-					double v = ReikaRandomHelper.getRandomBetween(0.03125, 0.25);
-					double dx = x+0.5+dir.offsetX*i;
-					double dy = y+0.5;
-					double dz = z+0.5+dir.offsetZ*i;
-					dy = ReikaRandomHelper.getRandomPlusMinus(dy, r);
-					if (dir.offsetX != 0) {
-						dz = ReikaRandomHelper.getRandomPlusMinus(dz, r);
-					}
-					else if (dir.offsetZ != 0) {
-						dx = ReikaRandomHelper.getRandomPlusMinus(dx, r);
-					}
-					ReikaParticleHelper.CLOUD.spawnAt(world, dx, dy, dz, dir.offsetX*v, 0, dir.offsetZ*v);
-				}
-			}
-		}
-		return canAccel;
 	}
 
 	public boolean isAmmonia() {
@@ -508,10 +484,44 @@ MultiBlockTile, BreakAction, ToggleTile, PowerSourceTracker {
 			}
 		}
 		if (this.getStage() == 0) {
-			boolean accel = this.enabled(world, x, y, z) && this.intakeSteam(world, x, y, z, meta);
-			if (!world.isRemote)
+			if (world.isRemote) {
+				if (this.canAccelerate() && world.getClosestPlayer(x+0.5, y+0.5, z+0.5, 64) != null) {
+					ForgeDirection dir = this.getSteamMovement();
+					for (int i = 0; i < this.getNumberStagesTotal(); i++) {
+						TileEntity te = world.getTileEntity(x+dir.offsetX, y, z+dir.offsetZ);
+						if (!(te instanceof TileEntityTurbineCore))
+							break;
+						double r = ((TileEntityTurbineCore)te).getRadius()*2.4-2;
+						for (int n = 0; n < 2; n++) {
+							double v = ReikaRandomHelper.getRandomBetween(0.03125, 0.25);
+							double dx = x+0.5+dir.offsetX*i;
+							double dy = y+0.5;
+							double dz = z+0.5+dir.offsetZ*i;
+							dy = ReikaRandomHelper.getRandomPlusMinus(dy, r);
+							if (dir.offsetX != 0) {
+								dz = ReikaRandomHelper.getRandomPlusMinus(dz, r);
+							}
+							else if (dir.offsetZ != 0) {
+								dx = ReikaRandomHelper.getRandomPlusMinus(dx, r);
+							}
+							ReikaParticleHelper.CLOUD.spawnAt(world, dx, dy, dz, dir.offsetX*v, 0, dir.offsetZ*v);
+						}
+					}
+				}
+			}
+			else {
+				boolean accel = false;
+				if (this.enabled(world, x, y, z)) {
+					this.intakeSteam(world, x, y, z, meta);
+					accel = this.canAccelerate();
+				}
 				this.updateSpeed(accel);
+			}
 		}
+	}
+
+	private boolean canAccelerate() {
+		return worldObj.getTotalWorldTime()-lastSteamTick < 2;
 	}
 
 	protected boolean canCollideCheck() {
@@ -695,6 +705,8 @@ MultiBlockTile, BreakAction, ToggleTile, PowerSourceTracker {
 
 		stage = NBT.getInteger("stage");
 
+		lastSteamTick = NBT.getLong("steamTime");
+
 		if (NBT.hasKey("t_enable"))
 			enabled = NBT.getBoolean("t_enable");
 	}
@@ -721,6 +733,8 @@ MultiBlockTile, BreakAction, ToggleTile, PowerSourceTracker {
 		tank.writeToNBT(NBT);
 
 		NBT.setInteger("stage", stage);
+
+		NBT.setLong("steamTime", lastSteamTick);
 
 		NBT.setBoolean("t_enable", enabled);
 	}

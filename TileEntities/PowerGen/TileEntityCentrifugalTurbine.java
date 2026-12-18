@@ -26,8 +26,8 @@ public class TileEntityCentrifugalTurbine extends TileEntityTurbineCore {
 	}
 
 	@Override
-	protected boolean intakeSteam(World world, int x, int y, int z, int meta) {
-		return false;
+	protected void intakeSteam(World world, int x, int y, int z, int meta) {
+
 	}
 
 	@Override
